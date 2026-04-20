@@ -1,0 +1,1024 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Event Flow – Smart Stadium</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --dark:#080e1c;--card:#0f1829;--card2:#141e30;--border:#1d2d44;
+      --muted:#6b7280;--text:#e2e8f0;
+      --blue:#3b82f6;--emerald:#10b981;--orange:#f97316;--purple:#a855f7;--red:#ef4444;--yellow:#eab308;
+    }
+    html,body{height:100%;font-family:'Inter',sans-serif;background:var(--dark);color:var(--text);overflow-x:hidden}
+
+    /* ─── PAGES ─────────────────────────── */
+    .page{display:none;min-height:100vh;flex-direction:column;animation:fadeUp .3s ease}
+    .page.active{display:flex}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    /* ─── TOP BAR ────────────────────────── */
+    .topbar{
+      display:flex;align-items:center;gap:.75rem;
+      padding:.9rem 1.25rem;
+      background:rgba(8,14,28,.85);backdrop-filter:blur(14px);
+      border-bottom:1px solid var(--border);
+      position:sticky;top:0;z-index:80;
+    }
+    .topbar-title{font-size:1.1rem;font-weight:700;background:linear-gradient(to right,#60a5fa,#34d399);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .topbar-right{margin-left:auto;display:flex;align-items:center;gap:.5rem}
+    .back-btn{background:none;border:none;cursor:pointer;color:#94a3b8;font-size:1.3rem;padding:.3rem .5rem;border-radius:.5rem;transition:background .15s,color .15s;line-height:1}
+    .back-btn:hover{background:var(--border);color:#fff}
+    .icon-btn{background:var(--card2);border:1px solid var(--border);border-radius:.6rem;padding:.4rem .65rem;color:#94a3b8;font-size:.8rem;cursor:pointer;font-family:inherit;transition:all .15s}
+    .icon-btn:hover{border-color:#374151;color:#fff}
+
+    /* ─── BUTTONS ────────────────────────── */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border:none;border-radius:.75rem;padding:.75rem 1.25rem;font-size:.9rem;font-weight:600;font-family:inherit;cursor:pointer;transition:all .15s}
+    .btn-full{width:100%}
+    .btn-blue{background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;box-shadow:0 4px 14px rgba(59,130,246,.3)}
+    .btn-blue:hover{filter:brightness(1.1);transform:translateY(-1px)}
+    .btn-orange{background:linear-gradient(135deg,#f97316,#dc2626);color:#fff;box-shadow:0 4px 14px rgba(249,115,22,.3)}
+    .btn-orange:hover{filter:brightness(1.1)}
+    .btn-emerald{background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 14px rgba(16,185,129,.3)}
+    .btn-emerald:hover{filter:brightness(1.1)}
+    .btn-ghost{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text)}
+    .btn-ghost:hover{background:rgba(255,255,255,.08)}
+    .btn-red{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.35);color:var(--red)}
+    .btn-red:hover{background:rgba(239,68,68,.16)}
+    .btn-sm{padding:.45rem .9rem;font-size:.8rem;border-radius:.6rem}
+
+    /* ─── CARD ───────────────────────────── */
+    .card{background:var(--card);border:1px solid var(--border);border-radius:1.25rem;padding:1.25rem}
+    .card-hover{transition:border-color .2s,transform .15s,box-shadow .2s}
+    .card-hover:hover{border-color:#2a3a50;transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,0,0,.4)}
+
+    /* ─── BADGE ──────────────────────────── */
+    .badge{display:inline-block;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;padding:.25rem .7rem;border-radius:999px}
+    .badge-vip{background:linear-gradient(135deg,#f59e0b,#d97706);color:#000}
+    .badge-std{background:var(--card2);border:1px solid var(--border);color:#94a3b8}
+    .badge-blue{background:rgba(59,130,246,.15);color:#93c5fd;border:1px solid rgba(59,130,246,.25)}
+    .badge-green{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.25)}
+    .badge-red{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.25)}
+    .badge-yellow{background:rgba(234,179,8,.12);color:#fde047;border:1px solid rgba(234,179,8,.25)}
+
+    /* ─── INPUTS ─────────────────────────── */
+    input[type=email],input[type=password],input[type=text],textarea{
+      width:100%;background:#050b17;border:1px solid var(--border);border-radius:.75rem;
+      padding:.8rem 1rem;color:var(--text);font-size:.9rem;font-family:inherit;outline:none;
+      transition:border-color .2s,box-shadow .2s;
+    }
+    input:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+    textarea{resize:vertical;min-height:80px}
+    label.field-label{display:block;font-size:.75rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.45rem}
+
+    /* ─── DIVIDER ────────────────────────── */
+    .divider{border:none;border-top:1px solid var(--border);margin:.75rem 0}
+
+    /* ════════════════════════════════════════
+       LOGIN
+    ════════════════════════════════════════ */
+    #p-login{
+      align-items:center;justify-content:center;padding:1.25rem;
+      background:
+        radial-gradient(ellipse at 65% 0%,rgba(59,130,246,.12) 0%,transparent 55%),
+        radial-gradient(ellipse at 10% 100%,rgba(16,185,129,.1) 0%,transparent 50%),
+        var(--dark);
+    }
+    .login-wrap{width:100%;max-width:400px}
+    .login-card{background:var(--card);border:1px solid var(--border);border-radius:1.75rem;padding:2.25rem;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+    .login-logo{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--emerald));display:flex;align-items:center;justify-content:center;font-size:1.7rem;margin:0 auto 1rem;box-shadow:0 0 22px rgba(59,130,246,.4)}
+    .login-title{text-align:center;font-size:1.8rem;font-weight:800;background:linear-gradient(to right,#60a5fa,#34d399);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .login-sub{text-align:center;color:var(--muted);font-size:.82rem;margin-bottom:1.75rem}
+    .login-form .field{margin-bottom:1rem}
+
+    .demo-hints{margin-top:1.25rem;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:1rem;padding:1rem}
+    .demo-hints-title{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.6rem}
+    .hint-row{display:flex;justify-content:space-between;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--border);font-size:.78rem;gap:.5rem;cursor:pointer;transition:background .1s;border-radius:.4rem;padding:.35rem .5rem}
+    .hint-row:last-child{border-bottom:none}
+    .hint-row:hover{background:rgba(255,255,255,.04)}
+    .hint-email{color:#60a5fa;font-weight:500}
+    .hint-pass{color:var(--muted)}
+    .error-msg{color:var(--red);font-size:.82rem;margin-top:.5rem;display:none}
+
+    /* ════════════════════════════════════════
+       DASHBOARD
+    ════════════════════════════════════════ */
+    #p-dashboard{
+      background:
+        radial-gradient(ellipse at 80% 0%,rgba(59,130,246,.08),transparent 50%),
+        var(--dark);
+    }
+    .dash-header{display:flex;justify-content:space-between;align-items:center;padding:1.25rem 1.25rem .75rem}
+    .dash-greeting{font-size:1.35rem;font-weight:800;background:linear-gradient(to right,#60a5fa,#34d399);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.2}
+    .dash-sub{color:var(--muted);font-size:.82rem;margin-top:.25rem}
+    .avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--emerald));display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:1rem}
+
+    .alert-banner{
+      margin:.25rem 1.25rem .75rem;
+      padding:.9rem 1.1rem;
+      background:var(--card);border-left:4px solid var(--emerald);border-radius:.9rem;
+      display:flex;gap:.75rem;align-items:flex-start;
+      box-shadow:0 4px 18px rgba(0,0,0,.35);
+      animation:fadeUp .35s ease;
+    }
+    .alert-banner.hidden{display:none}
+    .alert-banner.admin-alert{border-left-color:var(--yellow)}
+    .alert-icon{font-size:1.25rem;line-height:1;margin-top:.1rem;flex-shrink:0}
+    .alert-title{font-weight:600;font-size:.92rem}
+    .alert-sub{color:var(--muted);font-size:.78rem;margin-top:.15rem}
+
+    .section-label{padding:.5rem 1.25rem;font-size:.72rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+    .cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:.85rem;padding:0 1.25rem}
+    .feature-card{cursor:pointer}
+    .feature-card .card-icon{width:46px;height:46px;border-radius:.85rem;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:.9rem}
+    .feature-card .card-name{font-weight:600;font-size:.92rem}
+    .feature-card .card-desc{color:var(--muted);font-size:.75rem;margin-top:.2rem}
+
+    .bottom-actions{padding:1.25rem}
+
+    /* ════════════════════════════════════════
+       MAP
+    ════════════════════════════════════════ */
+    #p-map{background:var(--dark)}
+    .map-search{padding:.75rem 1.25rem;background:rgba(8,14,28,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+    .search-wrap{position:relative}
+    .search-wrap span{position:absolute;left:.9rem;top:50%;transform:translateY(-50%);color:var(--muted)}
+    .search-wrap input{padding-left:2.4rem}
+
+    .legend-bar{display:flex;gap:1rem;flex-wrap:wrap;padding:.7rem 1.25rem;background:rgba(15,24,41,.7);border-bottom:1px solid var(--border)}
+    .leg{display:flex;align-items:center;gap:.4rem;font-size:.73rem;color:#94a3b8}
+    .leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+    .map-wrap{flex:1;position:relative;background:#060d1a;overflow:hidden;min-height:280px}
+    .map-wrap svg{width:100%;height:100%;display:block}
+
+    .map-info-pill{
+      position:absolute;bottom:1rem;left:1rem;right:1rem;
+      background:rgba(8,14,28,.95);backdrop-filter:blur(14px);
+      border:1px solid var(--border);border-radius:1.25rem;
+      padding:.9rem 1.1rem;display:flex;align-items:center;gap:.85rem;
+      box-shadow:0 8px 32px rgba(0,0,0,.55);
+    }
+    .map-info-icon{width:44px;height:44px;border-radius:50%;background:rgba(59,130,246,.15);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0}
+    .map-info-title{font-weight:600;font-size:.9rem}
+    .map-info-sub{color:var(--muted);font-size:.76rem;margin-top:.15rem}
+
+    /* ════════════════════════════════════════
+       FOOD
+    ════════════════════════════════════════ */
+    #p-food{background:var(--dark)}
+    .food-topbar .topbar-title{background:linear-gradient(to right,#fb923c,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .delivery-info{margin:.9rem 1.25rem;background:rgba(249,115,22,.07);border:1px solid rgba(249,115,22,.25);border-radius:.9rem;padding:.9rem 1.1rem}
+    .delivery-label{color:var(--orange);font-weight:600;font-size:.88rem}
+    .delivery-sub{color:var(--muted);font-size:.78rem;margin-top:.2rem}
+
+    .menu-list{padding:.25rem 1.25rem 8rem;display:flex;flex-direction:column;gap:.85rem}
+    .menu-item{display:flex;gap:1rem;align-items:flex-start}
+    .food-emoji{width:64px;height:64px;flex-shrink:0;background:#050b17;border:1px solid var(--border);border-radius:.9rem;display:flex;align-items:center;justify-content:center;font-size:1.9rem}
+    .food-body{flex:1}
+    .food-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem}
+    .food-name{font-weight:600;font-size:.92rem}
+    .food-price{color:var(--orange);font-weight:700;font-size:.92rem;white-space:nowrap}
+    .food-desc{color:var(--muted);font-size:.75rem;margin-top:.2rem}
+    .food-actions{display:flex;justify-content:flex-end;margin-top:.65rem}
+    .qty-wrap{display:flex;align-items:center;gap:.3rem;background:#050b17;border:1px solid var(--border);border-radius:.6rem;padding:.15rem}
+    .qty-btn{width:28px;height:28px;border:none;border-radius:.45rem;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s;font-family:inherit}
+    .qty-minus{background:#1f2937;color:#fff}.qty-minus:hover{background:#374151}
+    .qty-plus{background:var(--orange);color:#fff}.qty-plus:hover{background:#ea6b0a}
+    .qty-num{width:22px;text-align:center;font-weight:700;font-size:.88rem}
+    .add-simple{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:.6rem;padding:.35rem .85rem;font-size:.8rem;cursor:pointer;font-family:inherit;transition:background .15s}
+    .add-simple:hover{background:#1f2937}
+
+    .cart-bar{
+      position:fixed;bottom:0;left:0;right:0;z-index:100;
+      padding:.9rem 1.25rem;
+      background:rgba(8,14,28,.97);backdrop-filter:blur(14px);border-top:1px solid var(--border);
+      display:flex;gap:1rem;align-items:center;
+      transform:translateY(100%);transition:transform .3s cubic-bezier(.34,1.3,.64,1);
+    }
+    .cart-bar.show{transform:translateY(0)}
+    .cart-info{flex:1}
+    .cart-cnt{color:var(--muted);font-size:.75rem}
+    .cart-total{font-size:1.15rem;font-weight:800}
+
+    /* order confirm */
+    #p-order-confirm{align-items:center;justify-content:center;padding:2rem;background:var(--dark)}
+    .confirm-card{text-align:center;max-width:380px;width:100%}
+    .confirm-icon{font-size:4rem;margin-bottom:1rem;display:block;animation:pop .4s cubic-bezier(.34,1.4,.64,1)}
+    @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+    .confirm-title{font-size:1.5rem;font-weight:800;margin-bottom:.5rem}
+    .confirm-sub{color:var(--muted);font-size:.9rem;line-height:1.5;margin-bottom:1.75rem}
+    .order-id-box{background:var(--card);border:1px solid var(--border);border-radius:.85rem;padding:.9rem;margin-bottom:1.5rem;font-family:monospace;font-size:.9rem;letter-spacing:.1em;color:#60a5fa}
+
+    /* ════════════════════════════════════════
+       TICKET
+    ════════════════════════════════════════ */
+    #p-ticket{
+      align-items:center;justify-content:center;
+      padding:5rem 1.25rem 2rem;
+      background:
+        radial-gradient(ellipse at 50% 25%,rgba(16,185,129,.12),transparent 55%),
+        var(--dark);
+      position:relative;
+    }
+    #p-ticket .topbar{position:absolute;top:0;left:0;right:0;background:transparent;border:none;backdrop-filter:none}
+
+    .ticket-wrap{width:100%;max-width:340px}
+    .ticket{background:var(--card);border:1px solid var(--border);border-radius:1.75rem;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+    .ticket-head{padding:1.6rem 1.6rem 1.4rem;text-align:center}
+    .ticket-event{font-size:1.3rem;font-weight:800;margin:.6rem 0 .4rem}
+    .ticket-meta{color:var(--muted);font-size:.8rem;display:flex;flex-direction:column;gap:.25rem}
+    .ticket-sep{position:relative;height:2px;background:none;margin:0 -1px}
+    .ticket-sep::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:repeating-linear-gradient(to right,var(--border) 0,var(--border) 8px,transparent 8px,transparent 14px)}
+    .ticket-notch{position:absolute;top:-16px;width:32px;height:32px;border-radius:50%;background:var(--dark)}
+    .ticket-notch.left{left:-16px}.ticket-notch.right{right:-16px}
+    .ticket-body{padding:1.4rem 1.6rem 1.6rem;text-align:center}
+    .qr-box{background:#fff;border-radius:1rem;padding:.85rem;display:flex;align-items:center;justify-content:center;margin:0 auto 1.1rem;width:fit-content}
+    .seats-row{display:grid;grid-template-columns:repeat(3,1fr);background:#050b17;border:1px solid var(--border);border-radius:.85rem;overflow:hidden;margin-bottom:.9rem}
+    .seat-cell{padding:.7rem;text-align:center}
+    .seat-cell:not(:last-child){border-right:1px solid var(--border)}
+    .seat-lbl{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+    .seat-val{font-size:1.25rem;font-weight:800;margin-top:.1rem}
+    .ticket-footer{color:var(--muted);font-size:.75rem}
+    .ticket-secure{display:block;color:var(--emerald);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;margin-top:.35rem;opacity:.85}
+
+    /* ════════════════════════════════════════
+       ADMIN
+    ════════════════════════════════════════ */
+    #p-admin{background:var(--dark)}
+    .admin-topbar .topbar-title{background:linear-gradient(to right,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .admin-body{flex:1;padding:1rem 1.25rem 3rem;display:flex;flex-direction:column;gap:1.25rem}
+
+    .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:1rem;padding:.9rem;text-align:center}
+    .stat-num{font-size:1.6rem;font-weight:800}
+    .stat-lbl{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-top:.2rem}
+
+    .admin-section-title{font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.65rem;display:flex;align-items:center;gap:.5rem}
+    .dot-live{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+    .orders-list{display:flex;flex-direction:column;gap:.65rem}
+    .order-card{background:var(--card);border:1px solid var(--border);border-radius:1rem;padding:.9rem}
+    .order-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem}
+    .order-fan{font-weight:600;font-size:.88rem}
+    .order-seat{font-size:.75rem;color:var(--muted);margin-top:.1rem}
+    .order-items{font-size:.78rem;color:#94a3b8;margin-bottom:.65rem;line-height:1.5}
+    .order-foot{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+    .order-total{font-weight:700;color:var(--orange);font-size:.9rem}
+    .order-actions{display:flex;gap:.4rem}
+
+    .alert-form{background:var(--card);border:1px solid var(--border);border-radius:1rem;padding:1rem}
+    .alert-form textarea{margin:.5rem 0 .65rem}
+    .empty-state{text-align:center;padding:2rem;color:var(--muted);font-size:.88rem}
+
+    /* ─── scrollbar ──────────────────────── */
+    ::-webkit-scrollbar{width:6px}
+    ::-webkit-scrollbar-track{background:transparent}
+    ::-webkit-scrollbar-thumb{background:#1d2d44;border-radius:4px}
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     LOGIN
+══════════════════════════════════════════════════ -->
+<div id="p-login" class="page active">
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo">🎟️</div>
+      <div class="login-title">Event Flow</div>
+      <div class="login-sub">Smart Stadium Experience Platform</div>
+
+      <form class="login-form" onsubmit="handleLogin(event)">
+        <div class="field">
+          <label class="field-label">Email</label>
+          <input type="email" id="login-email" placeholder="your@email.com" required autocomplete="email"/>
+        </div>
+        <div class="field">
+          <label class="field-label">Password</label>
+          <input type="password" id="login-pass" placeholder="Password" required autocomplete="current-password"/>
+        </div>
+        <div class="error-msg" id="login-error">Invalid email or password. Please try again.</div>
+        <button type="submit" class="btn btn-blue btn-full" style="margin-top:.75rem">Enter Stadium →</button>
+      </form>
+    </div>
+
+    <div class="demo-hints">
+      <div class="demo-hints-title">Demo Accounts — click to fill</div>
+      <div class="hint-row" onclick="fillLogin('alex@fan.com','fan123')">
+        <span class="hint-email">alex@fan.com</span>
+        <span class="hint-pass">fan123 · VIP Fan</span>
+      </div>
+      <div class="hint-row" onclick="fillLogin('sarah@fan.com','fan123')">
+        <span class="hint-email">sarah@fan.com</span>
+        <span class="hint-pass">fan123 · Fan</span>
+      </div>
+      <div class="hint-row" onclick="fillLogin('mike@fan.com','fan123')">
+        <span class="hint-email">mike@fan.com</span>
+        <span class="hint-pass">fan123 · Fan</span>
+      </div>
+      <div class="hint-row" onclick="fillLogin('admin@stadium.com','admin123')">
+        <span class="hint-email">admin@stadium.com</span>
+        <span class="hint-pass">admin123 · Staff</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     DASHBOARD (FAN)
+══════════════════════════════════════════════════ -->
+<div id="p-dashboard" class="page">
+  <div class="topbar">
+    <span class="topbar-title">Event Flow</span>
+    <div class="topbar-right">
+      <button class="icon-btn" onclick="handleLogout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="dash-header">
+    <div>
+      <div class="dash-greeting" id="dash-greeting">Welcome!</div>
+      <div class="dash-sub" id="dash-sub"></div>
+    </div>
+    <div class="avatar" id="dash-avatar">?</div>
+  </div>
+
+  <!-- System Alert (gate status) -->
+  <div class="alert-banner" id="gate-alert">
+    <div class="alert-icon">✅</div>
+    <div>
+      <div class="alert-title" id="dash-gate-title">Gate 2 is Clear</div>
+      <div class="alert-sub">Expected wait time &lt; 2 mins. Proceed to entry.</div>
+    </div>
+  </div>
+
+  <!-- Admin alert -->
+  <div class="alert-banner admin-alert hidden" id="admin-alert-banner">
+    <div class="alert-icon">📢</div>
+    <div>
+      <div class="alert-title">Stadium Announcement</div>
+      <div class="alert-sub" id="admin-alert-text"></div>
+    </div>
+  </div>
+
+  <div class="section-label">Quick Access</div>
+  <div class="cards-grid">
+    <div class="card card-hover feature-card" onclick="goTo('map')">
+      <div class="card-icon" style="background:rgba(59,130,246,.12)">🗺️</div>
+      <div class="card-name">Live Navigation</div>
+      <div class="card-desc">Find your seat & exits</div>
+    </div>
+    <div class="card card-hover feature-card" onclick="goTo('food')">
+      <div class="card-icon" style="background:rgba(249,115,22,.12)">🍔</div>
+      <div class="card-name">Food Express</div>
+      <div class="card-desc">Order to your seat</div>
+    </div>
+    <div class="card card-hover feature-card" onclick="goTo('ticket')">
+      <div class="card-icon" style="background:rgba(16,185,129,.12)">🎫</div>
+      <div class="card-name">My Ticket</div>
+      <div class="card-desc">Show QR at gate</div>
+    </div>
+    <div class="card card-hover feature-card" id="my-orders-card" onclick="goTo('my-orders')">
+      <div class="card-icon" style="background:rgba(168,85,247,.12)">📦</div>
+      <div class="card-name">My Orders</div>
+      <div class="card-desc" id="my-orders-desc">No orders yet</div>
+    </div>
+  </div>
+
+  <div class="bottom-actions">
+    <button class="btn btn-red btn-full" onclick="emergencyAlert()">⚠️ Emergency Protocol</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MY ORDERS (FAN)
+══════════════════════════════════════════════════ -->
+<div id="p-my-orders" class="page">
+  <div class="topbar">
+    <button class="back-btn" onclick="goTo('dashboard')">←</button>
+    <span class="topbar-title">My Orders</span>
+  </div>
+  <div style="padding:1rem 1.25rem 3rem;display:flex;flex-direction:column;gap:.75rem" id="my-orders-list"></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MAP
+══════════════════════════════════════════════════ -->
+<div id="p-map" class="page">
+  <div class="topbar">
+    <button class="back-btn" onclick="goTo('dashboard')">←</button>
+    <span class="topbar-title">Live Navigation</span>
+  </div>
+
+  <div class="map-search">
+    <div class="search-wrap">
+      <span>🔍</span>
+      <input type="text" class="search-wrap input" placeholder="Search zones, food courts, exits…" style="padding-left:2.4rem"/>
+    </div>
+  </div>
+
+  <div class="legend-bar">
+    <div class="leg"><div class="leg-dot" style="background:#3b82f6"></div>Your Seat</div>
+    <div class="leg"><div class="leg-dot" style="background:#f97316"></div>Food Courts</div>
+    <div class="leg"><div class="leg-dot" style="background:#ef4444"></div>Emergency Exits</div>
+    <div class="leg"><div class="leg-dot" style="background:#10b981"></div>Your Gate</div>
+  </div>
+
+  <div class="map-wrap">
+    <svg id="stadium-svg" viewBox="0 0 400 320" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+      <!-- Background -->
+      <rect width="400" height="320" fill="#060d1a"/>
+
+      <!-- Outer ring / stands -->
+      <ellipse cx="200" cy="160" rx="180" ry="135" fill="none" stroke="#1a2a40" stroke-width="36"/>
+
+      <!-- Inner pitch -->
+      <ellipse cx="200" cy="160" rx="108" ry="78" fill="#0a1f0a" stroke="#163016" stroke-width="2"/>
+      <ellipse cx="200" cy="160" rx="108" ry="78" fill="none" stroke="#1c4a1c" stroke-width="1.5"/>
+      <line x1="200" y1="82" x2="200" y2="238" stroke="#1c4a1c" stroke-width="1.5"/>
+      <circle cx="200" cy="160" r="24" fill="none" stroke="#1c4a1c" stroke-width="1.5"/>
+      <circle cx="200" cy="160" r="3" fill="#1c4a1c"/>
+      <rect x="170" y="80" width="60" height="12" fill="none" stroke="#163016" stroke-width="1.5" rx="2"/>
+      <rect x="170" y="228" width="60" height="12" fill="none" stroke="#163016" stroke-width="1.5" rx="2"/>
+      <rect x="155" y="92" width="90" height="38" fill="none" stroke="#163016" stroke-width="1"/>
+      <rect x="155" y="190" width="90" height="38" fill="none" stroke="#163016" stroke-width="1"/>
+
+      <!-- Stand sections (all dim by default) -->
+      <!-- North West = Block A -->
+      <path id="block-A" d="M 60 35 A 180 135 0 0 1 145 20 L 145 45 A 155 112 0 0 0 68 58 Z" fill="#0f1e30" stroke="#1d2d44" stroke-width="1"/>
+      <!-- North Centre = Block B -->
+      <path id="block-B" d="M 145 20 A 180 135 0 0 1 255 20 L 255 45 A 155 112 0 0 0 145 45 Z" fill="#0f1e30" stroke="#1d2d44" stroke-width="1"/>
+      <!-- North East = Block C -->
+      <path id="block-C" d="M 255 20 A 180 135 0 0 1 340 35 L 330 58 A 155 112 0 0 0 255 45 Z" fill="#0f1e30" stroke="#1d2d44" stroke-width="1"/>
+      <!-- East = Block D -->
+      <path id="block-D" d="M 365 90 A 180 135 0 0 1 365 230 L 342 220 A 155 112 0 0 0 342 100 Z" fill="#0f1e30" stroke="#1d2d44" stroke-width="1"/>
+      <!-- West = Block E -->
+      <path id="block-E" d="M 35 90 A 180 135 0 0 0 35 230 L 58 220 A 155 112 0 0 1 58 100 Z" fill="#0f1e30" stroke="#1d2d44" stroke-width="1"/>
+      <!-- South = Block F -->
+      <path id="block-F" d="M 60 285 A 180 135 0 0 0 340 285 L 330 262 A 155 112 0 0 1 68 262 Z" fill="#0f1e30" stroke="#1d2d44" stroke-width="1"/>
+
+      <!-- Stand labels (always visible) -->
+      <text x="95" y="40" text-anchor="middle" fill="#2a4060" font-size="8" font-family="Inter,sans-serif" font-weight="700">BLK A</text>
+      <text x="200" y="32" text-anchor="middle" fill="#2a4060" font-size="8" font-family="Inter,sans-serif" font-weight="700">BLK B</text>
+      <text x="305" y="40" text-anchor="middle" fill="#2a4060" font-size="8" font-family="Inter,sans-serif" font-weight="700">BLK C</text>
+      <text x="358" y="164" text-anchor="middle" fill="#2a4060" font-size="7.5" font-family="Inter,sans-serif" font-weight="700" transform="rotate(90,358,164)">BLK D</text>
+      <text x="42" y="164" text-anchor="middle" fill="#2a4060" font-size="7.5" font-family="Inter,sans-serif" font-weight="700" transform="rotate(-90,42,164)">BLK E</text>
+      <text x="200" y="280" text-anchor="middle" fill="#2a4060" font-size="8" font-family="Inter,sans-serif" font-weight="700">BLK F</text>
+
+      <!-- Food courts (always visible) -->
+      <circle cx="62" cy="72" r="11" fill="rgba(249,115,22,.2)" stroke="#f97316" stroke-width="1.5"/>
+      <text x="62" y="77" text-anchor="middle" fill="#f97316" font-size="10">🍕</text>
+      <circle cx="338" cy="72" r="11" fill="rgba(249,115,22,.2)" stroke="#f97316" stroke-width="1.5"/>
+      <text x="338" y="77" text-anchor="middle" fill="#f97316" font-size="10">🍔</text>
+      <circle cx="338" cy="248" r="11" fill="rgba(249,115,22,.2)" stroke="#f97316" stroke-width="1.5"/>
+      <text x="338" y="253" text-anchor="middle" fill="#f97316" font-size="10">🥤</text>
+
+      <!-- Emergency exits (always visible) -->
+      <rect x="174" y="4" width="52" height="14" rx="3" fill="rgba(239,68,68,.15)" stroke="#ef4444" stroke-width="1"/>
+      <text x="200" y="15" text-anchor="middle" fill="#f87171" font-size="8" font-family="Inter,sans-serif" font-weight="600">EXIT N</text>
+      <rect x="174" y="302" width="52" height="14" rx="3" fill="rgba(239,68,68,.15)" stroke="#ef4444" stroke-width="1"/>
+      <text x="200" y="313" text-anchor="middle" fill="#f87171" font-size="8" font-family="Inter,sans-serif" font-weight="600">EXIT S</text>
+
+      <!-- Gates -->
+      <rect id="gate-1" x="2" y="140" width="16" height="40" rx="3" fill="rgba(16,185,129,.15)" stroke="#10b981" stroke-width="1.5"/>
+      <text x="10" y="162" text-anchor="middle" fill="#34d399" font-size="6" font-family="Inter,sans-serif" font-weight="700" transform="rotate(-90,10,162)">GATE 1</text>
+      <rect id="gate-2" x="2" y="80" width="16" height="32" rx="3" fill="rgba(16,185,129,.15)" stroke="#10b981" stroke-width="1.5"/>
+      <text x="10" y="98" text-anchor="middle" fill="#34d399" font-size="6" font-family="Inter,sans-serif" font-weight="700" transform="rotate(-90,10,98)">GATE 2</text>
+      <rect id="gate-4" x="382" y="140" width="16" height="40" rx="3" fill="rgba(16,185,129,.15)" stroke="#10b981" stroke-width="1.5"/>
+      <text x="390" y="162" text-anchor="middle" fill="#34d399" font-size="6" font-family="Inter,sans-serif" font-weight="700" transform="rotate(90,390,162)">GATE 4</text>
+
+      <!-- Dynamic path (injected by JS) -->
+      <path id="nav-path" d="" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="7,5" fill="none" opacity=".7"/>
+
+      <!-- Seat marker (injected/moved by JS) -->
+      <g id="seat-marker" transform="translate(0,0)">
+        <circle r="9" fill="#3b82f6" opacity=".9"/>
+        <text dy="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">★</text>
+      </g>
+    </svg>
+
+    <div class="map-info-pill">
+      <div class="map-info-icon">📍</div>
+      <div>
+        <div class="map-info-title" id="map-seat-title">Block A, Seat 42</div>
+        <div class="map-info-sub" id="map-seat-sub">120m away · Gate 2 · ~2 min walk</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     FOOD EXPRESS
+══════════════════════════════════════════════════ -->
+<div id="p-food" class="page">
+  <div class="topbar food-topbar">
+    <button class="back-btn" onclick="goTo('dashboard')">←</button>
+    <span class="topbar-title">Food Express</span>
+  </div>
+  <div class="delivery-info">
+    <div class="delivery-label">🛵 In-Seat Delivery</div>
+    <div class="delivery-sub" id="food-delivery-sub">Delivering to: Block A, Seat 42 · Est. 12 mins</div>
+  </div>
+  <div class="menu-list" id="menu-list"></div>
+  <div class="cart-bar" id="cart-bar">
+    <div class="cart-info">
+      <div class="cart-cnt" id="cart-cnt">0 items</div>
+      <div class="cart-total" id="cart-total-disp">$0.00</div>
+    </div>
+    <button class="btn btn-orange" onclick="submitOrder()" style="flex:1">🛍 Place Order</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     ORDER CONFIRM
+══════════════════════════════════════════════════ -->
+<div id="p-order-confirm" class="page">
+  <div class="topbar">
+    <span class="topbar-title">Order Placed</span>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:2rem">
+    <div class="confirm-card">
+      <span class="confirm-icon">🎉</span>
+      <div class="confirm-title">Order Confirmed!</div>
+      <div class="confirm-sub">Your food is being prepared and will be delivered to your seat shortly.</div>
+      <div class="order-id-box" id="confirm-order-id">EF-000000</div>
+      <button class="btn btn-blue btn-full" onclick="goTo('dashboard')" style="margin-bottom:.75rem">Back to Dashboard</button>
+      <button class="btn btn-ghost btn-full" onclick="goTo('my-orders')">Track My Orders</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     TICKET
+══════════════════════════════════════════════════ -->
+<div id="p-ticket" class="page">
+  <div class="topbar">
+    <button class="back-btn" onclick="goTo('dashboard')">←</button>
+  </div>
+  <div class="ticket-wrap">
+    <div class="ticket">
+      <div class="ticket-head">
+        <div id="ticket-badge"></div>
+        <div class="ticket-event">Championship Finals</div>
+        <div class="ticket-meta">
+          <span>📅 Oct 24, 2026 · 20:00</span>
+          <span>📍 National Stadium</span>
+          <span id="ticket-fan-name" style="color:#60a5fa;font-weight:600;margin-top:.2rem"></span>
+        </div>
+      </div>
+      <div style="position:relative;height:2px;margin:0">
+        <div class="ticket-sep"></div>
+        <div class="ticket-notch left"></div>
+        <div class="ticket-notch right"></div>
+      </div>
+      <div class="ticket-body">
+        <div class="qr-box"><div id="qr-canvas"></div></div>
+        <div class="seats-row">
+          <div class="seat-cell"><div class="seat-lbl">Gate</div><div class="seat-val" id="t-gate">-</div></div>
+          <div class="seat-cell"><div class="seat-lbl">Block</div><div class="seat-val" id="t-block">-</div></div>
+          <div class="seat-cell"><div class="seat-lbl">Seat</div><div class="seat-val" id="t-seat">-</div></div>
+        </div>
+        <div class="ticket-footer">
+          Scan at the turnstile to enter
+          <span class="ticket-secure">✦ Event Flow Secure Ticketing ✦</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     ADMIN
+══════════════════════════════════════════════════ -->
+<div id="p-admin" class="page">
+  <div class="topbar admin-topbar">
+    <span class="topbar-title">Stadium Control</span>
+    <div class="topbar-right">
+      <button class="icon-btn" onclick="handleLogout()">Sign Out</button>
+    </div>
+  </div>
+  <div class="admin-body">
+
+    <!-- Stats -->
+    <div class="stat-row" id="admin-stats"></div>
+
+    <!-- Orders -->
+    <div>
+      <div class="admin-section-title">
+        <div class="dot-live"></div> Live Orders
+        <button class="icon-btn btn-sm" style="margin-left:auto" onclick="initAdmin()">↻ Refresh</button>
+      </div>
+      <div class="orders-list" id="admin-orders-list"></div>
+    </div>
+
+    <!-- Broadcast Alert -->
+    <div>
+      <div class="admin-section-title">📢 Broadcast Alert to All Fans</div>
+      <div class="alert-form">
+        <label class="field-label">Message</label>
+        <textarea id="alert-msg" placeholder="e.g. Half-time show starting in 5 minutes at North Plaza…"></textarea>
+        <button class="btn btn-blue btn-full btn-sm" onclick="sendBroadcast()">Send to All Fans</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════ -->
+<script>
+/* ─── DATA ──────────────────────────────────────── */
+const USERS = {
+  'alex@fan.com':       { name:'Alex Johnson', password:'fan123',   role:'fan', block:'A', row:4,  seat:42, gate:2, type:'VIP'      },
+  'sarah@fan.com':      { name:'Sarah Chen',   password:'fan123',   role:'fan', block:'B', row:8,  seat:15, gate:4, type:'Standard' },
+  'mike@fan.com':       { name:'Mike Torres',  password:'fan123',   role:'fan', block:'C', row:2,  seat:7,  gate:1, type:'Standard' },
+  'admin@stadium.com':  { name:'Stadium Control', password:'admin123', role:'admin' }
+};
+
+const MENU = [
+  {id:1, emoji:'🍔', name:'Classic Burger',  price:12.99, desc:'Beef patty, cheese, fresh lettuce'},
+  {id:2, emoji:'🌭', name:'Hot Dog Meal',    price:9.50,  desc:'Jumbo hot dog with seasoned fries'},
+  {id:3, emoji:'🍕', name:'Pizza Slice',     price:7.00,  desc:'Fresh margherita from the oven'},
+  {id:4, emoji:'🥤', name:'Cold Soda',       price:4.00,  desc:'Large cola with crushed ice'},
+  {id:5, emoji:'🍺', name:'Craft Beer',      price:7.50,  desc:'Local IPA pint, ice cold'},
+  {id:6, emoji:'🍿', name:'Popcorn',         price:5.00,  desc:'Large salted popcorn'},
+];
+
+/* Block → seat marker position & nav path data */
+const BLOCK_DATA = {
+  A: { markerX:95,  markerY:38,  pathD:'M 95 50  L 95 90  L 40 96',  gateEl:'gate-2', dist:'120m · Gate 2 · ~2 min walk' },
+  B: { markerX:200, markerY:32,  pathD:'M 200 46 L 200 85 L 160 85', gateEl:'gate-2', dist:'90m · Gate 2 · ~1 min walk'  },
+  C: { markerX:305, markerY:38,  pathD:'M 305 50 L 305 90 L 360 90', gateEl:'gate-4', dist:'110m · Gate 4 · ~2 min walk' },
+  D: { markerX:351, markerY:160, pathD:'M 340 160 L 370 160 L 390 160', gateEl:'gate-4', dist:'30m · Gate 4 · ~30 sec walk' },
+  E: { markerX:49,  markerY:160, pathD:'M 60 160 L 30 160 L 18 160', gateEl:'gate-1', dist:'25m · Gate 1 · ~20 sec walk' },
+};
+
+/* ─── STATE ─────────────────────────────────────── */
+let currentUser = null;
+let cart = {};
+let alertInterval = null;
+
+/* ─── LOCALSTORAGE HELPERS ──────────────────────── */
+const LS_ORDERS  = 'ef_orders';
+const LS_ALERT   = 'ef_broadcast';
+
+function getOrders()       { try{ return JSON.parse(localStorage.getItem(LS_ORDERS))||[]; }catch(e){ return []; } }
+function saveOrders(o)     { localStorage.setItem(LS_ORDERS, JSON.stringify(o)); }
+function getBroadcast()    { try{ return JSON.parse(localStorage.getItem(LS_ALERT))||null; }catch(e){ return null; } }
+function saveBroadcast(a)  { localStorage.setItem(LS_ALERT, JSON.stringify(a)); }
+
+/* ─── NAVIGATION ────────────────────────────────── */
+function goTo(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const target = document.getElementById('p-'+pageId);
+  if (!target) return;
+  target.classList.add('active');
+  window.scrollTo(0,0);
+  clearInterval(alertInterval);
+
+  if (pageId === 'dashboard')   initDashboard();
+  if (pageId === 'map')         initMap();
+  if (pageId === 'food')        initFood();
+  if (pageId === 'ticket')      initTicket();
+  if (pageId === 'admin')       initAdmin();
+  if (pageId === 'my-orders')   initMyOrders();
+}
+
+/* ─── AUTH ──────────────────────────────────────── */
+function fillLogin(email, pass) {
+  document.getElementById('login-email').value = email;
+  document.getElementById('login-pass').value  = pass;
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass  = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-error');
+  const user  = USERS[email];
+
+  if (!user || user.password !== pass) {
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+  currentUser = { ...user, email };
+  cart = {};
+
+  if (user.role === 'admin') {
+    goTo('admin');
+  } else {
+    goTo('dashboard');
+  }
+}
+
+function handleLogout() {
+  currentUser = null;
+  cart = {};
+  clearInterval(alertInterval);
+  goTo('login');
+}
+
+/* ─── DASHBOARD ─────────────────────────────────── */
+function initDashboard() {
+  const u = currentUser;
+  if (!u) return;
+
+  document.getElementById('dash-greeting').textContent = 'Welcome, ' + u.name.split(' ')[0] + '! 👋';
+  document.getElementById('dash-sub').textContent = 'Block ' + u.block + ' · Seat ' + u.seat + ' · ' + u.type;
+  document.getElementById('dash-avatar').textContent = u.name[0];
+  document.getElementById('dash-gate-title').textContent = 'Gate ' + u.gate + ' is Clear';
+
+  const myOrders = getOrders().filter(o => o.email === u.email);
+  const pendingOrders = myOrders.filter(o => o.status !== 'delivered');
+  const desc = document.getElementById('my-orders-desc');
+  desc.textContent = pendingOrders.length > 0
+    ? pendingOrders.length + ' active order(s)'
+    : (myOrders.length > 0 ? myOrders.length + ' past orders' : 'No orders yet');
+
+  checkBroadcast();
+  alertInterval = setInterval(checkBroadcast, 3000);
+}
+
+function checkBroadcast() {
+  const b    = getBroadcast();
+  const el   = document.getElementById('admin-alert-banner');
+  const txt  = document.getElementById('admin-alert-text');
+  if (b && b.message) {
+    txt.textContent  = b.message;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+}
+
+function emergencyAlert() {
+  if (confirm('⚠️ Activate Emergency Protocol?\n\nThis will alert stadium staff and show your nearest exit.')) {
+    alert('🚨 Emergency services notified.\n\nNearest Exit: North Exit (approx. 50m)\n\nPlease remain calm and follow staff instructions.');
+  }
+}
+
+/* ─── MAP ───────────────────────────────────────── */
+function initMap() {
+  const u = currentUser;
+  if (!u) return;
+
+  const bd = BLOCK_DATA[u.block] || BLOCK_DATA.A;
+
+  /* Dim all blocks then highlight user's */
+  ['A','B','C','D','E','F'].forEach(b => {
+    const el = document.getElementById('block-'+b);
+    if (el) { el.setAttribute('fill','#0f1e30'); el.setAttribute('stroke','#1d2d44'); }
+  });
+  const activeBlock = document.getElementById('block-'+u.block);
+  if (activeBlock) {
+    activeBlock.setAttribute('fill','rgba(59,130,246,0.22)');
+    activeBlock.setAttribute('stroke','#3b82f6');
+  }
+
+  /* Dim all gates then highlight user's */
+  ['gate-1','gate-2','gate-4'].forEach(g => {
+    const el = document.getElementById(g);
+    if (el) { el.setAttribute('fill','rgba(16,185,129,.1)'); el.setAttribute('stroke','#10b981'); el.setAttribute('stroke-width','1.5'); }
+  });
+  const activeGate = document.getElementById(bd.gateEl);
+  if (activeGate) {
+    activeGate.setAttribute('fill','rgba(16,185,129,.35)');
+    activeGate.setAttribute('stroke','#34d399');
+    activeGate.setAttribute('stroke-width','2.5');
+  }
+
+  /* Move seat star marker */
+  const marker = document.getElementById('seat-marker');
+  marker.setAttribute('transform', 'translate('+bd.markerX+','+bd.markerY+')');
+
+  /* Draw nav path */
+  document.getElementById('nav-path').setAttribute('d', bd.pathD);
+
+  /* Info pill */
+  document.getElementById('map-seat-title').textContent = 'Block ' + u.block + ', Seat ' + u.seat;
+  document.getElementById('map-seat-sub').textContent   = bd.dist;
+}
+
+/* ─── FOOD EXPRESS ──────────────────────────────── */
+function initFood() {
+  const u = currentUser;
+  document.getElementById('food-delivery-sub').textContent =
+    'Delivering to: Block ' + u.block + ', Seat ' + u.seat + ' · Est. 12 mins';
+
+  const list = document.getElementById('menu-list');
+  list.innerHTML = MENU.map(item => `
+    <div class="card menu-item" id="mi-${item.id}">
+      <div class="food-emoji">${item.emoji}</div>
+      <div class="food-body">
+        <div class="food-head">
+          <span class="food-name">${item.name}</span>
+          <span class="food-price">$${item.price.toFixed(2)}</span>
+        </div>
+        <div class="food-desc">${item.desc}</div>
+        <div class="food-actions" id="fa-${item.id}">
+          <button class="add-simple" onclick="addItem(${item.id})">Add</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  renderCartBar();
+}
+
+function addItem(id) {
+  cart[id] = (cart[id]||0) + 1;
+  renderFoodActions(id);
+  renderCartBar();
+}
+function changeItem(id, delta) {
+  cart[id] = (cart[id]||0) + delta;
+  if (cart[id] <= 0) delete cart[id];
+  renderFoodActions(id);
+  renderCartBar();
+}
+function renderFoodActions(id) {
+  const qty  = cart[id]||0;
+  const zone = document.getElementById('fa-'+id);
+  if (!zone) return;
+  if (qty === 0) {
+    zone.innerHTML = `<button class="add-simple" onclick="addItem(${id})">Add</button>`;
+  } else {
+    zone.innerHTML = `<div class="qty-wrap">
+      <button class="qty-btn qty-minus" onclick="changeItem(${id},-1)">−</button>
+      <span class="qty-num">${qty}</span>
+      <button class="qty-btn qty-plus" onclick="changeItem(${id},1)">+</button>
+    </div>`;
+  }
+}
+function renderCartBar() {
+  const ids   = Object.keys(cart);
+  const count = ids.reduce((s,id) => s + cart[id], 0);
+  const total = ids.reduce((s,id) => { const m=MENU.find(x=>x.id===+id); return s+(m?m.price*cart[id]:0); }, 0);
+  const bar   = document.getElementById('cart-bar');
+  document.getElementById('cart-cnt').textContent      = count + ' item' + (count!==1?'s':'');
+  document.getElementById('cart-total-disp').textContent = '$'+total.toFixed(2);
+  count > 0 ? bar.classList.add('show') : bar.classList.remove('show');
+}
+
+function submitOrder() {
+  if (!Object.keys(cart).length) return;
+  const u      = currentUser;
+  const orderId = 'EF-' + Date.now().toString().slice(-6);
+  const items   = Object.keys(cart).map(id => {
+    const m = MENU.find(x=>x.id===+id);
+    return { id:+id, name:m.name, qty:cart[id], price:m.price };
+  });
+  const total = items.reduce((s,i)=>s+i.price*i.qty, 0);
+
+  const order = {
+    id:       orderId,
+    email:    u.email,
+    name:     u.name,
+    block:    u.block,
+    seat:     u.seat,
+    items,
+    total,
+    status:   'pending',
+    time:     new Date().toLocaleTimeString()
+  };
+
+  const orders = getOrders();
+  orders.push(order);
+  saveOrders(orders);
+
+  cart = {};
+  document.getElementById('confirm-order-id').textContent = orderId;
+  goTo('order-confirm');
+}
+
+/* ─── MY ORDERS (fan) ───────────────────────────── */
+function initMyOrders() {
+  const u      = currentUser;
+  const orders = getOrders().filter(o => o.email === u.email).reverse();
+  const list   = document.getElementById('my-orders-list');
+
+  if (!orders.length) {
+    list.innerHTML = '<div class="empty-state">You have no orders yet.</div>';
+    return;
+  }
+  list.innerHTML = orders.map(o => {
+    const statusCls   = { pending:'badge-yellow', preparing:'badge-blue', delivered:'badge-green' }[o.status] || 'badge-std';
+    const statusLabel = { pending:'⏳ Pending', preparing:'👨‍🍳 Preparing', delivered:'✅ Delivered' }[o.status] || o.status;
+    const itemStr     = o.items.map(i=>i.emoji||i.name+' x'+i.qty).join(', ');
+    return `<div class="card">
+      <div class="order-head">
+        <div>
+          <div class="order-fan" style="font-size:.95rem">${o.id}</div>
+          <div class="order-seat" style="margin-top:.2rem">🕐 ${o.time}</div>
+        </div>
+        <span class="badge ${statusCls}">${statusLabel}</span>
+      </div>
+      <div class="order-items">${o.items.map(i=>i.name+' ×'+i.qty).join(' · ')}</div>
+      <div class="order-total">Total: $${o.total.toFixed(2)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ─── TICKET ────────────────────────────────────── */
+function initTicket() {
+  const u = currentUser;
+  if (!u) return;
+
+  document.getElementById('ticket-badge').innerHTML  =
+    `<span class="badge ${u.type==='VIP'?'badge-vip':'badge-std'}">${u.type}</span>`;
+  document.getElementById('ticket-fan-name').textContent = u.name;
+  document.getElementById('t-gate').textContent   = u.gate;
+  document.getElementById('t-block').textContent  = u.block;
+  document.getElementById('t-seat').textContent   = u.seat;
+
+  /* Generate real scannable QR */
+  const qrDiv = document.getElementById('qr-canvas');
+  qrDiv.innerHTML = '';
+  const payload = JSON.stringify({
+    event: 'Championship Finals',
+    fan:   u.name,
+    block: u.block,
+    seat:  u.seat,
+    gate:  u.gate,
+    type:  u.type,
+    id:    'EF-'+u.email.split('@')[0].toUpperCase()+'-'+u.seat
+  });
+  /* QRCode.js */
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(qrDiv, { text: payload, width: 160, height: 160, colorDark:'#111111', colorLight:'#ffffff', correctLevel: QRCode.CorrectLevel.H });
+  } else {
+    qrDiv.innerHTML = '<div style="width:160px;height:160px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:.75rem;color:#333;border-radius:.5rem;text-align:center;padding:.5rem">QR requires internet connection</div>';
+  }
+}
+
+/* ─── ADMIN ─────────────────────────────────────── */
+function initAdmin() {
+  const orders    = getOrders();
+  const pending   = orders.filter(o=>o.status==='pending').length;
+  const preparing = orders.filter(o=>o.status==='preparing').length;
+  const delivered = orders.filter(o=>o.status==='delivered').length;
+
+  document.getElementById('admin-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-num" style="color:var(--yellow)">${pending}</div><div class="stat-lbl">Pending</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--blue)">${preparing}</div><div class="stat-lbl">Preparing</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--emerald)">${delivered}</div><div class="stat-lbl">Delivered</div></div>
+  `;
+
+  const list = document.getElementById('admin-orders-list');
+  if (!orders.length) {
+    list.innerHTML = '<div class="empty-state">No orders yet. Fans will show up here after ordering.</div>';
+    return;
+  }
+
+  const reversed = [...orders].reverse();
+  list.innerHTML = reversed.map((o, reverseIdx) => {
+    const realIdx  = orders.length - 1 - reverseIdx;
+    const statusCls   = { pending:'badge-yellow', preparing:'badge-blue', delivered:'badge-green' }[o.status]||'badge-std';
+    const statusLabel = { pending:'⏳ Pending', preparing:'👨‍🍳 Preparing', delivered:'✅ Delivered' }[o.status]||o.status;
+    return `<div class="order-card" id="oc-${realIdx}">
+      <div class="order-head">
+        <div>
+          <div class="order-fan">${o.name}</div>
+          <div class="order-seat">Block ${o.block}, Seat ${o.seat} · ${o.time} · ${o.id}</div>
+        </div>
+        <span class="badge ${statusCls}">${statusLabel}</span>
+      </div>
+      <div class="order-items">${o.items.map(i=>i.name+' ×'+i.qty).join('<br>')}</div>
+      <div class="order-foot">
+        <span class="order-total">$${o.total.toFixed(2)}</span>
+        <div class="order-actions">
+          ${o.status==='pending'   ? `<button class="btn btn-blue btn-sm"    onclick="setStatus(${realIdx},'preparing')">Start Prep</button>` : ''}
+          ${o.status==='preparing' ? `<button class="btn btn-emerald btn-sm" onclick="setStatus(${realIdx},'delivered')">Delivered ✓</button>` : ''}
+          ${o.status==='delivered' ? '<span style="color:var(--emerald);font-size:.8rem;font-weight:600">✓ Done</span>' : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setStatus(idx, status) {
+  const orders = getOrders();
+  if (!orders[idx]) return;
+  orders[idx].status = status;
+  saveOrders(orders);
+  initAdmin();
+}
+
+function sendBroadcast() {
+  const msg = document.getElementById('alert-msg').value.trim();
+  if (!msg) { alert('Please enter a message first.'); return; }
+  saveBroadcast({ message: msg, ts: Date.now() });
+  document.getElementById('alert-msg').value = '';
+  alert('✅ Broadcast sent to all fans! They will see it on their dashboards.');
+}
+</script>
+</body>
+</html>
